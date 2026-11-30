@@ -39,16 +39,19 @@ const widths = [0.1, 0.2, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 5, 8];
 
 function setSides(v: number) {
   if (!one.value || !(v >= 0)) return;
-  one.value.sides = Math.min(50, Math.max(3, Math.round(v)));
+  const s = one.value, r = s.radius;
+  s.sides = Math.min(50, Math.max(3, Math.round(v)));
+  if (Array.isArray(r)) s.radius = Array.from({ length: s.sides }, (_, i) => r[i] ?? 0);
   commit();
 }
 
-// Rectangle corners: a number while they are linked, one radius per corner once unlinked.
+// Rectangle and polygon corners: a number while they are linked, one radius per corner once unlinked.
 const CORNERS = ["Esquina superior izquierda", "Esquina superior derecha", "Esquina inferior derecha", "Esquina inferior izquierda"];
 const radii = computed(() => {
   const r = one.value?.radius ?? 0;
   return Array.isArray(r) ? r : [r];
 });
+const cornerName = (i: number) => (one.value?.type === "polygon" ? t("Vértice {n} (en sentido horario desde arriba)", { n: i + 1 }) : t(CORNERS[i]));
 function setRadius(i: number, v: number) {
   const s = one.value;
   if (!s || !(v >= 0)) return;
@@ -60,7 +63,7 @@ function toggleCorners() {
   const s = one.value;
   if (!s) return;
   const r = s.radius ?? 0;
-  s.radius = Array.isArray(r) ? r[0] : [r, r, r, r];
+  s.radius = Array.isArray(r) ? r[0] : Array<number>(s.type === "polygon" ? s.sides ?? 5 : 4).fill(r);
   commit();
 }
 
@@ -236,12 +239,27 @@ const on = (active: boolean) => (active ? "bg-blue-100 border-blue-400" : "borde
         </select>
       </label>
 
-      <template v-if="one?.type === 'rect'">
+      <template v-if="one?.type === 'ellipse'">
+        <div class="w-px h-6 bg-neutral-300" />
+        <label class="flex items-center gap-1">{{ t('Centro:') }}
+          <select :value="one.mark ?? 'none'" @change="(one.mark = ($event.target as HTMLSelectElement).value as Mark), commit()">
+            <option value="none">{{ t('Sin marca') }}</option>
+            <option value="dot">{{ t('● Punto') }}</option>
+            <option value="cross">{{ t('+ Cruz') }}</option>
+            <option value="x">{{ t('× Equis') }}</option>
+          </select>
+        </label>
+      </template>
+      <template v-if="one?.type === 'polygon'">
+        <div class="w-px h-6 bg-neutral-300" />
+        <label class="flex items-center gap-1">{{ t('Lados:') }} <input type="number" min="3" max="50" :value="one.sides" class="w-12" @change="setSides(num($event))" /></label>
+      </template>
+      <template v-if="one?.type === 'rect' || one?.type === 'polygon'">
         <div class="w-px h-6 bg-neutral-300" />
         <span class="flex items-center gap-1">{{ t('Esquinas:') }}
           <input
             v-for="(r, i) in radii" :key="i" type="number" min="0" step="0.5" :value="r2(r)" class="w-12"
-            :title="radii.length > 1 ? t(CORNERS[i]) : undefined" :aria-label="radii.length > 1 ? t(CORNERS[i]) : t('Radio de las esquinas')"
+            :title="radii.length > 1 ? cornerName(i) : undefined" :aria-label="radii.length > 1 ? cornerName(i) : t('Radio de las esquinas')"
             @change="setRadius(i, num($event))"
           />
           mm
@@ -258,21 +276,6 @@ const on = (active: boolean) => (active ? "bg-blue-100 border-blue-400" : "borde
             </svg>
           </button>
         </span>
-      </template>
-      <template v-if="one?.type === 'ellipse'">
-        <div class="w-px h-6 bg-neutral-300" />
-        <label class="flex items-center gap-1">{{ t('Centro:') }}
-          <select :value="one.mark ?? 'none'" @change="(one.mark = ($event.target as HTMLSelectElement).value as Mark), commit()">
-            <option value="none">{{ t('Sin marca') }}</option>
-            <option value="dot">{{ t('● Punto') }}</option>
-            <option value="cross">{{ t('+ Cruz') }}</option>
-            <option value="x">{{ t('× Equis') }}</option>
-          </select>
-        </label>
-      </template>
-      <template v-if="one?.type === 'polygon'">
-        <div class="w-px h-6 bg-neutral-300" />
-        <label class="flex items-center gap-1">{{ t('Lados:') }} <input type="number" min="3" max="50" :value="one.sides" class="w-12" @change="setSides(num($event))" /></label>
       </template>
       <template v-if="one?.type === 'text'">
         <div class="w-px h-6 bg-neutral-300" />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { type Shape, polygonPoints } from "../store";
+import { type Shape } from "../store";
 import { pathD, curvesOf } from "../paths";
 import { dimensionGeometry } from "../dimensions";
 
@@ -12,11 +12,6 @@ const transform = computed(() => {
   if (s.flipX || s.flipY)
     t += ` translate(${s.flipX ? s.w : 0} ${s.flipY ? s.h : 0}) scale(${s.flipX ? -1 : 1} ${s.flipY ? -1 : 1})`;
   return t;
-});
-
-const points = computed(() => {
-  const s = props.shape;
-  return polygonPoints(s.sides ?? 5).map(([a, b]) => `${a * s.w},${b * s.h}`).join(" ");
 });
 
 const gid = computed(() => `fdg-${props.shape.id}`);
@@ -47,8 +42,8 @@ const marker = (end: "s" | "e") => {
 
 const closedD = computed(() => (props.shape.type === "path" ? pathD(props.shape, true) : ""));
 const openD = computed(() => (props.shape.type === "path" ? pathD(props.shape, false) : ""));
-// per-corner radii have no SVG <rect> equivalent: draw the rectangle as a path
-const rectD = computed(() => (Array.isArray(props.shape.radius) ? pathD({ ...props.shape, paths: curvesOf(props.shape) }, true) : ""));
+// polygons and per-corner rectangle radii have no SVG primitive: draw them as paths
+const outlineD = computed(() => (props.shape.type === "polygon" || Array.isArray(props.shape.radius) ? pathD({ ...props.shape, paths: curvesOf(props.shape) }, true) : ""));
 // Ellipse centre mark, sized (thickness too) to 15% of the smaller diameter, in the outline colour.
 const mark = computed(() => {
   const s = props.shape, cx = s.w / 2, cy = s.h / 2, r = Math.min(s.w, s.h) * 0.15, d = r * Math.SQRT1_2;
@@ -104,14 +99,13 @@ const lines = computed(() => (props.shape.text ?? "").split("\n"));
           </marker>
         </template>
       </defs>
-      <path v-if="rectD" :d="rectD" v-bind="paint" pointer-events="all" />
+      <path v-if="outlineD" :d="outlineD" v-bind="paint" pointer-events="all" />
       <rect v-else-if="shape.type === 'rect'" :width="shape.w" :height="shape.h" :rx="shape.radius as number" v-bind="paint" pointer-events="all" />
       <template v-else-if="shape.type === 'ellipse'">
         <ellipse :cx="shape.w / 2" :cy="shape.h / 2" :rx="shape.w / 2" :ry="shape.h / 2" v-bind="paint" pointer-events="all" />
         <circle v-if="shape.mark === 'dot'" :cx="shape.w / 2" :cy="shape.h / 2" :r="mark.r" :fill="mark.color" />
         <path v-else-if="mark.d" :d="mark.d" :stroke="mark.color" :stroke-width="mark.width" stroke-linecap="round" fill="none" />
       </template>
-      <polygon v-else-if="shape.type === 'polygon'" :points="points" v-bind="paint" pointer-events="all" />
       <template v-else-if="shape.type === 'path'">
         <path v-if="closedD" :d="closedD" v-bind="paint" fill-rule="evenodd" pointer-events="all" />
         <template v-if="openD">

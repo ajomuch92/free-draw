@@ -310,6 +310,7 @@ export const en: Record<string, string> = {
   "Radio de las esquinas": "Corner radius",
   "Mismo radio en todas las esquinas": "Same radius on all corners",
   "Radio independiente por esquina": "Independent radius per corner",
+  "Vértice {n} (en sentido horario desde arriba)": "Vertex {n} (clockwise from the top)",
   "No se pudo abrir {path}. Se quitó de los recientes.": "Could not open {path}. It was removed from the recent files.",
   "Exportar a PNG": "Export to PNG",
   "Exportar": "Export",

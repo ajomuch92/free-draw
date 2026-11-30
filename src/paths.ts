@@ -21,9 +21,33 @@ export function rectRadii(s: Shape) {
   return (Array.isArray(r) ? r : [r, r, r, r]).map((v) => Math.max(0, Math.min(v, max)));
 }
 
+// Polygon vertices with a circular arc of the requested radius (mm). Each arc may use at most
+// half of its adjacent edges, so neighbours never overlap.
+function polygonNodes(s: Shape): PNode[] {
+  const pts = polygonPoints(s.sides ?? 5), n = pts.length, w = s.w || 1, h = s.h || 1;
+  return pts.flatMap(([x, y], i) => {
+    const r = (Array.isArray(s.radius) ? s.radius[i] : s.radius) ?? 0;
+    // unit vector (in mm) and length from this vertex to a neighbour
+    const edge = ([bx, by]: [number, number]) => {
+      const dx = (bx - x) * w, dy = (by - y) * h, len = Math.hypot(dx, dy);
+      return { x: dx / len, y: dy / len, len };
+    };
+    const a = edge(pts[(i + n - 1) % n]), b = edge(pts[(i + 1) % n]);
+    const half = Math.acos(a.x * b.x + a.y * b.y) / 2; // half of the interior angle
+    const d = Math.min(r / Math.tan(half), a.len / 2, b.len / 2); // vertex -> tangent point
+    if (!(d > 0)) return [node(x, y)];
+    const k = (4 / 3) * Math.tan((Math.PI - 2 * half) / 4) * d * Math.tan(half); // Bézier handle length
+    const px = (u: typeof a, l: number) => (u.x * l) / w, py = (u: typeof a, l: number) => (u.y * l) / h;
+    return [
+      node(x + px(a, d), y + py(a, d), 0, 0, -px(a, k), -py(a, k)),
+      node(x + px(b, d), y + py(b, d), -px(b, k), -py(b, k)),
+    ];
+  });
+}
+
 export function curvesOf(s: Shape): SubPath[] {
   if (s.type === "path") return s.paths ?? [];
-  if (s.type === "polygon") return [{ closed: true, nodes: polygonPoints(s.sides ?? 5).map(([x, y]) => node(x, y)) }];
+  if (s.type === "polygon") return [{ closed: true, nodes: polygonNodes(s) }];
   if (s.type === "ellipse") {
     const k = KAPPA * 0.5;
     return [{ closed: true, nodes: [
